@@ -149,7 +149,7 @@ git push
 
 **现象**：
 ```bash
-copy "E:\somepys\..." "E:\frontendplay\..."
+copy "<源目录>" "<目标目录>"
 # error: command not found: copy
 ```
 
