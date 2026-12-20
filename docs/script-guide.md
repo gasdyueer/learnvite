@@ -1,16 +1,16 @@
 ---
-title: Lua 脚本指南 v4.0 - 完整参考手册
-description: AviUtl ExEdit2 Lua 脚本编写完整参考手册 v4.0。基于官方 v2.00 beta45 文档重构，覆盖设定项目定义、像素操作、音频处理、着色器操作等全部功能，含粒子系统、音频可视化、3D旋转、波浪文字等实用示例，以及性能优化和故障排除指南。
+title: Lua 脚本指南 v4.1 - 完整参考手册
+description: AviUtl ExEdit2 Lua 脚本编写完整参考手册 v4.1。基于官方 v2.1.22 文档重构，覆盖设定项目定义、像素操作、音频处理、着色器操作等全部功能，含粒子系统、音频可视化、3D旋转、波浪文字等实用示例，以及性能优化和故障排除指南。
 ---
 
-# Lua 脚本指南 v4.0
+# Lua 脚本指南 v4.1
 
 ::: info 版本信息
-- **文档版本**: 4.0
-- **最后更新**: 2026年5月14日
-- **适用版本**: AviUtl 扩展编辑器 2.00 beta45 及以上
+- **文档版本**: 4.1
+- **最后更新**: 2026年12月20日
+- **适用版本**: AviUtl 扩展编辑器 2.1.22 及以上
 - **语言支持**: Lua / LuaJIT
-- **技术支持**: 基于官方文档 v2.00 beta45 整理，包含最新功能
+- **技术支持**: 基于官方文档 v2.1.22 整理，包含最新功能
 :::
 
 ## 📋 目录
@@ -156,8 +156,11 @@ obj.zoom = scale
 创建布尔值开关。
 
 ```lua
---check@变量名:项目名,默认值(0或1)
+--check@变量名:项目名,默认值(0或1或true/false)
 ```
+
+**参数说明：**
+- `默认值`: 为 `0` 或 `1` 时变量为 number 型；为 `true` 或 `false` 时变量为 boolean 型
 
 **示例：**
 ```lua
@@ -179,17 +182,21 @@ end
 创建颜色选择器。
 
 ```lua
---color@变量名:项目名,默认值
+--color@变量名:项目名,默认值,选项
 ```
 
 **参数说明：**
 - `默认值`: 十六进制颜色值（0x000000～0xffffff）
-- 特殊值: `nil` 允许选择透明色
+- 特殊值: 未指定选项且默认值为 `nil` 时允许选择未指定
+- `选项` (可选): 以 `|` 分隔，可用值：
+  - `undefined`: 允许未指定（未指定时颜色为 `nil`）
+  - `alpha`: 使用 Alpha 值（颜色包含 α 值，0x00000000～0xffffffff）
 
 **示例：**
 ```lua
 --color@main_color:主颜色,0xff0000
 --color@bg_color:背景颜色,nil
+--color@col2:基准色,0xffffffff,alpha|undefined
 
 obj.load("figure", "圆", main_color, 100)
 ```
@@ -197,6 +204,34 @@ obj.load("figure", "圆", main_color, 100)
 ::: tip 兼容性
 旧脚本文件格式: `--color:默认值`
 :::
+
+### 色列表项目
+
+创建颜色列表项目（1～最大数数量的颜色数组）。
+
+```lua
+--colorlist@变量名:项目名,默认值,颜色的最大数,选项
+```
+
+**参数说明：**
+- `项目名`: 可用 `|` 分隔指定第 2 个以后的名称，少于最大数时使用最后一个名称
+- `默认值`: 可用 `|` 分隔指定 2 个以上的默认值
+- `颜色的最大数`: 颜色数量上限
+- `选项` (可选): 以 `|` 分隔，可用值：
+  - `undefined`: 允许未指定（未指定时颜色为 `nil`）
+  - `position`: 使用颜色的位置（不使用则设置标准位置）
+  - `fixed`: 固定颜色数量（按最大数固定）
+  - `alpha`: 使用 Alpha 值（颜色包含 α 值）
+
+**示例：**
+```lua
+--colorlist@list:基准色|中间色,0xffffff|0x888888,4,undefined|position
+--colorlist@list2:图形色,0xffffffff,1,alpha|fixed
+
+local num = #list
+local col = list[1].col
+local pos = list[1].pos
+```
 
 ### 文件选择项目
 
@@ -287,6 +322,11 @@ end
 --text@变量名:项目名,默认值
 ```
 
+**参数说明：**
+- 默认值中的 `\n` 作为换行处理
+- 默认值可用双引号包围，此时 `\n`、`\t`、`\"`、`\\` 作为转义字符处理
+- 定义中 `xxxx@` 与变量名之间的空白会被跳过；默认值两侧的空白和制表符也允许
+
 **示例：**
 ```lua
 --text@content:文本内容,"默认文字\n下一行"
@@ -367,8 +407,11 @@ obj.load("text", message)
 创建可折叠分区的复选框。
 
 ```lua
---checksection@变量名:项目名,默认值(true/false)
+--checksection@变量名:项目名,默认值(true/false),分区设定的初始值(true/false)
 ```
+
+**参数说明：**
+- 第 3 个参数可省略，用于指定各分区设定的初始值
 
 ### 单行文本设置项目
 
@@ -378,15 +421,17 @@ obj.load("text", message)
 --string@变量名:项目名,默认值
 ```
 
+默认值的转义规则与 `--text@` 相同。
+
 ### 通用数据区域
 
 定义通用数据区域（面向脚本模块/DLL）。
 
 ```lua
---data@注册名:大小(1024字节以下)
+--data@注册名:大小(16KB以下)
 ```
 
-通过 `obj.data("注册名")` 获取指针（userdata）。默认值为零清除的 userdata 区域。已保存数据大小不同时初始化为默认值。
+通过 `obj.data("注册名")` 获取指针（userdata），同时返回数据大小。默认值为零清除的 userdata 区域。已保存的通用数据为空时初始化为默认值。
 
 **示例：**
 ```lua
@@ -429,8 +474,12 @@ local pos = obj.data("pos")
 
 ```lua
 --group:组名,默认显示状态(true/false)
+--group@变量名:组名  -- 定义隐藏条件时使用
 --group  -- 无组名表示组结束
 ```
+
+- 通过隐藏条件隐藏时，效果等同于定义了组的结束
+- 设置组也可成为隐藏对象
 
 ### 分隔符
 
@@ -438,7 +487,49 @@ local pos = obj.data("pos")
 
 ```lua
 --separator:分隔符名
+--separator@变量名:分隔符名  -- 定义隐藏条件时使用
 ```
+
+### 设置项目的隐藏条件
+
+定义满足条件时隐藏指定设定项的条件（条件未指定时始终隐藏）。
+
+```lua
+--hide@变量名:条件
+```
+
+**条件格式：** `(变量名)(比较运算符)(数值)`
+
+**隐藏对象可指定的设定项：** 轨道条、复选框等带设定值的项目、设定组、分隔符
+
+**隐藏条件可指定的设定项：**
+- 复选框项目、列表选择项目、文件选择项目、文件夹选择项目
+- 及其他设定项以外的值：
+  - `filter`: 是否为滤镜对象（0/1）
+  - `input`: 对象输入项目种类（0=不适用 / 1=图像用 / 2=音频用 / 3=图像·音频支持）
+  - `output`: 对象输出项目种类（0=不适用 / 1=图像用 / 2=音频用 / 3=图像·音频支持）
+- 分区复选框在启用分区设定时返回 2（0/1/2）
+- 文件/文件夹选择项目返回是否已选择（0/1）
+
+**比较运算符：** `==`, `~=`, `>`, `<`
+
+**示例：**
+```lua
+--track@pos:位置,-100000,100000,0
+--check@chk:使用位置,0
+--value@poslist:坐标,{}
+--hide@pos:chk==0
+--hide@pos:filter==1
+--hide@poslist
+```
+
+### 对象添加菜单隐藏
+
+```lua
+--hidemenu
+```
+
+指定后脚本不会显示在对象及滤镜效果的添加菜单列表中（轨道条移动脚本同样支持）。
 
 ### 其他设置
 
@@ -542,6 +633,22 @@ local pos = obj.data("pos")
 | `obj.sz` | 读写 | Z坐标放大率 (1.0=等倍) |
 | `obj.id` | 只读 | 对象ID（每次启动唯一） |
 | `obj.effect_id` | 只读 | 对象内目标效果的ID（每次启动唯一） |
+| `obj.frame_s` | 只读 | 全体（场景）基准的对象开始帧（从 0 开始的整数） |
+| `obj.frame_e` | 只读 | 全体（场景）基准的对象结束帧（从 0 开始的整数） |
+| `obj.effect_layer` | 只读 | 目标效果所在的图层位置（自身对象的图层位置） |
+| `obj.originframe` | 只读 | 全体（场景）基准的渲染起始帧（从 0 开始的整数） |
+| `obj.scene_id` | 只读 | 场景 ID |
+
+此外还有脚本间共用的表变量：
+
+| 变量名 | 说明 |
+|--------|------|
+| `global.xxx` | 脚本共用表变量（`xxx` 为任意键名），值以字符串类型保存 |
+
+```lua
+global.test = 123
+print(global.test)
+```
 
 ## 扩展函数
 
@@ -690,36 +797,60 @@ obj.load("image.jpg")
 obj.load("image", "photo.png")
 ```
 
+type 省略时自动判别。已加载的图像会被丢弃。
+
 **支持的类型：**
 
 **视频文件**
 ```lua
 obj.load("movie", "video.avi"[, time])
+obj.load("movie.frame", "video.avi"[, frame])
 ```
 - `time` (可选): 指定时间(秒)，省略时使用对象当前时间
-- **返回值**: 视频总时长(秒)
+- `"movie.frame"`: 指定帧编号并返回总帧数
+- **返回值**: 视频总时长(秒) / 总帧数，读取失败时返回 0
+
+**视频文件信息**
+```lua
+obj.load("movie.info", "video.avi")
+```
+- 不更新当前对象信息，仅返回视频的帧数、帧率(rate)、帧率(scale)；读取失败时全为 0
 
 **图像文件**
 ```lua
 obj.load("image", "photo.png")
 ```
+- **返回值**: `true`=成功 / `false`=读取失败
 
 **文本渲染**
 ```lua
-obj.load("text", "Hello World"[, speed, time])
+obj.load("text", "Hello World"[, speed, time, align])
 ```
 - `speed` (可选): 每秒显示字符数
-- `time` (可选): 相对于speed的经过时间
+- `time` (可选): 相对于 speed 的经过时间
+- `align` (可选): 文字对齐类型（0～8=横书，9～17=纵书），指定后设置中心坐标
+  - 横书: 0=左[上] / 1=中[上] / 2=右[上] / 3=左[中] / 4=中[中] / 5=右[中] / 6=左[下] / 7=中[下] / 8=右[下]
+  - 纵书: 9=上段[右] / 10=中段[右] / 11=下段[右] / 12=上段[中] / 13=中段[中] / 14=下段[中] / 15=上段[左] / 16=中段[左] / 17=下段[左]
+
+**文本布局**
+```lua
+obj.load("text.layout", "Hello World"[, speed, time, align])
+```
+- 也可使用 `"textlayout"` 指定；参数同 `"text"`
+- 不更新当前对象信息，仅返回文本图像的像素尺寸（指定对齐时也返回中心坐标）
+- **返回值**: 横、纵像素数[, 中心坐标X, 中心坐标Y]
 
 **图形绘制**
 ```lua
-obj.load("figure", name[, color, size, line, round])
+obj.load("figure", name[, color, size, line, round, aspect])
 ```
 - `name`: 图形名称或SVG文件名
 - `color`: 颜色值 (0x000000~0xffffff)
 - `size`: 图形大小
 - `line`: 线条宽度
 - `round`: 是否圆角 (true/false)
+- `aspect`: 宽高比 (-1.0～1.0 / 正数=横向缩小 / 负数=纵向缩小)
+- **返回值**: `true`=成功 / `false`=读取失败
 
 **帧缓冲区**
 ```lua
@@ -727,23 +858,29 @@ obj.load("framebuffer"[, x, y, w, h, alpha])
 ```
 - `x,y,w,h` (可选): 获取范围，省略时为全部
 - `alpha`: 是否保持透明度 (true/false)
+- **返回值**: `true`=成功 / `false`=读取失败
 
 **虚拟缓冲区**
 ```lua
 obj.load("tempbuffer"[, x, y, w, h])
 ```
+- **返回值**: `true`=成功 / `false`=读取失败
 
 **图层对象**
 ```lua
 obj.load("layer", layerNo[, effect])
 ```
 - `layerNo`: 图层编号 (1~)
-- `effect`: 是否应用特效 (true/false)
+- `effect`: 是否应用追加特效 (true/false)
+- 个别对象等效果侧带有绘制处理时可能无法正常工作
+- **返回值**: `true`=成功 / `false`=读取失败
 
 **前一个对象**
 ```lua
 obj.load("before")
 ```
+- 仅自定义对象在加载其他对象之前可用
+- **返回值**: `true`=成功 / `false`=读取失败
 
 ### 字体设置
 
@@ -779,6 +916,16 @@ obj.setfont("Arial", 36, 1, 0x000000, 0x888888, true, false, 0, 0)
 - `5`: 描边文字(粗)
 - `6`: 描边文字(角)
 
+#### obj.getfont()
+
+获取 `obj.load()` 文本使用的字体设置。
+
+```lua
+name, size, type = obj.getfont()
+```
+
+**返回值：** 各项字体设置（参数顺序与 `obj.setfont()` 相同；字体名初始值为空，表示默认指定）
+
 ### 随机数生成
 
 #### obj.rand(st_num, ed_num[, seed, frame])
@@ -800,6 +947,21 @@ local value = obj.rand(0, 255, 12345)
 - `frame` (可选): 帧号
 
 **兼容性：** 可省略 `obj.` 直接使用 `rand()`
+
+#### obj.rand1([seed, frame])
+
+生成 0.0 以上、1.0 未满的随机数。与普通随机数不同，在同一时间的帧中始终生成相同的值。
+
+```lua
+local value = obj.rand1()
+local value = obj.rand1(12345)
+```
+
+**参数：**
+- `seed` (可选): 随机数种子（正数时同种子也按对象不同而不同；负数时同种子在所有对象中相同）
+- `frame` (可选): 帧号，省略时为当前帧
+
+**兼容性：** 可省略 `obj.` 直接使用 `rand1()`
 
 ### 选项设置
 
@@ -844,6 +1006,7 @@ obj.setoption("drawtarget", "tempbuffer", 1920, 1080)
   - `"alpha_sub"`: 颜色不改+Alpha减算（虚拟缓冲专用）
   - `"alpha_add2"`: 颜色叠加+Alpha加算（虚拟缓冲专用）
   - `"rgba_add"`: RGBA值直接加算（Direct3D BlendState，轻量）
+  - `option` (可选): `"force"`=强制指定模式（绘制到帧缓冲时，原合成模式为普通才会反映；原为普通以外时需指定 force）
 ::: warning
 使用合成模式会增加绘制处理负担。
 :::
@@ -869,6 +1032,9 @@ obj.setoption("drawtarget", "tempbuffer", 1920, 1080)
   - `.rz`: 相机倾斜
   - `.ux,.uy,.uz`: 相机上方向单位向量
   - `.d`: 相机到屏幕距离(焦距)
+- `camera_focus`: 相机焦点参数表（仅相机效果）
+  - `.x,.y,.z`: 焦点坐标
+  - `.bokeh`: 相机景深模糊强度
 
 **其他选项**
 - `focus_mode`: 焦点框模式 (`"fixed_size"`=固定大小 / `"no_resize"`=无缩放)
@@ -891,13 +1057,24 @@ local script_name = obj.getoption("script_name")
 ```
 
 **主要选项：**
-- `track_mode`: 轨道条移动模式
-- `section_num`: 对象区间数
-- `script_name`: 脚本名称
+- `track_mode`: 轨道条移动模式（返回移动模式名称，无移动返回 0）
+- `section_num`: 对象区间数（中间点数量 + 1）
+- `script_name`: 脚本名称（可指定相对位置与是否跳过无效滤镜）
 - `gui`: GUI显示状态
-- `camera_mode`: 相机控制状态
+- `group_info`: 组控制信息（可指定 index 为影响的组控制索引，0=最近的组控制；返回 0=不适用，1以上=组控制图层号）
+- `camera_mode`: 相机控制状态（0=不适用 / 1=适用 / 2=适用(编辑用视角)）
 - `camera_param`: 相机参数
+- `camera_focus`: 相机焦点参数
 - `multi_object`: 多对象启用状态
+- `blend`: 合成模式
+- `culling`: 背面显示 (0=显示 / 1=隐藏)
+- `billboard`: 朝向相机 (0=不朝向 / 1=仅横向 / 2=仅纵向 / 3=朝向)
+- `drawtarget`: 绘制目标 (`"tempbuffer"` / `"framebuffer"`)
+- `draw_state`: 帧缓冲绘制状态 (`true`=已绘制 / `false`=未绘制)
+- `enable_group`: 组控制对象是否有效
+- `enable_camera`: 相机控制对象是否有效
+- `clipping_object`: 裁剪对象是否有效
+- `clipping_upper_object`: 上层对象裁剪是否有效
 
 #### obj.getinfo(name,...)
 
@@ -920,9 +1097,15 @@ local script_time = obj.getinfo("script_time")
 **主要选项：**
 - `script_path`: 脚本文件夹路径
 - `filter`: 是否为滤镜对象处理 (`true`/`false`)
+- `origin_scene_id`: 绘制处理起点的场景编号
+- `reference_frame`: 是否为场景切换、运动模糊的参照帧处理 (`true`/`false`)
+- `rendering_id`: 场景绘制处理每次的ID（参照其他场景等处理各自独立）
 - `saving`: 是否正在输出视频 (`true`/`false`)
 - `image_max`: 最大图像尺寸 (width, height)
-- `bpm`: BPM网格信息 (tempo, beat, offset)
+- `frame_max`: 对象存在的最大帧编号（从 0 开始的整数）
+- `layer_max`: 对象存在的最大图层编号（从 1 开始的整数）
+- `bpm`: BPM网格信息 (tempo, beat, offset)（取得首个 BPM 信息）
+- `bpm_list`: BPM网格一览（数组，各元素含 `.tempo`, `.beat`, `.start`, `.offset`）
 - `clock`: 应用启动后的经过时间(秒)，使用性能计数器
 - `script_time`: 脚本执行开始后的经过时间(毫秒)，使用性能计数器
 - `version`: 应用程序版本号
@@ -941,7 +1124,21 @@ local val = obj.getvalue("track.vx")
 
 -- 获取特定时间的值
 local past_value = obj.getvalue("zoom", 5.0)
+
+-- 按效果名和设定项目名获取
+font = obj.getvalue("テキスト", "フォント")
+range = obj.getvalue("ぼかし:1", "範囲")
 ```
+
+**其他重载形式：**
+```lua
+obj.getvalue(effect, item[, time, section])
+obj.getvalue(layer, effect, item[, time, section])
+```
+- `effect`: 效果名（别名文件的 effect.name 值）；同名效果可用 `":n"` 后缀指定索引（从 0 开始）；无效状态的效果不作为对象
+- `item`: 设定项目名称（别名文件的键名，名称为数值时不可用）
+- `layer`: 目标图层编号（1~），仅当前时间的对象为对象
+- **返回值**: 轨道条返回指定时间的设定值；分区复选框返回指定时间的分区设定值；其他返回与别名文件相同格式的值；不存在时无返回值（可用 `nil` 判断）
 
 **参数 target（设置类型）：**
 - `0-3`: 轨道条 0-3 的值
@@ -964,6 +1161,7 @@ local past_value = obj.getvalue("zoom", 5.0)
 - `"layerN"`: 检测对象存在 (`true`/`false`)
 - `"scenechange"`: 场景切换显示比例(0.0~1.0)（仅场景切换）
 - `effect, item`: 指定效果名和设定项目名获取值
+
 ### 像素操作
 
 #### obj.getpixel(x, y[, type])
@@ -1188,9 +1386,14 @@ obj.clearbuffer("object", 0xffffff)
 - `target`: 目标缓冲区
 - `color` (可选): 清除颜色，省略时为透明
 
+```lua
+obj.clearbuffer(target, w, h[, color])
+```
+- 更改目标缓冲区的尺寸后清除（帧缓冲不能更改尺寸）
+
 ### 着色器操作
 
-#### obj.pixelshader(name, target, resource, constant, blend)
+#### obj.pixelshader(name, target, resource, constant, blend[, sampler])
 
 执行像素着色器。
 
@@ -1203,11 +1406,12 @@ obj.pixelshader("psmain", "object", "tempbuffer", {time, 0.5}, "copy")
 ```
 
 **参数：**
-- `name`: 着色器名称
+- `name`: 着色器名称；可用 `'注册名@脚本名'` 引用其他脚本的着色器定义
 - `target`: 输出目标缓冲区
-- `resource`: 引用缓冲区 (数组或单个缓冲区名)
+- `resource`: 引用缓冲区 (数组或单个缓冲区名，可用 `"random"` 乱数缓冲)
 - `constant`: 常量数组 (传递给着色器的参数)
 - `blend`: 混合方式
+- `sampler` (可选): 采样器类型 (`"clip"`/`"clamp"`/`"loop"`/`"mirror"`/`"dot"`)
 
 **混合方式：**
 - `"copy"`: 直接复制
@@ -1215,7 +1419,7 @@ obj.pixelshader("psmain", "object", "tempbuffer", {time, 0.5}, "copy")
 - `"draw"`: 透明度混合
 - `"add"`: 加算合成
 
-#### obj.computeshader(name, target, resource, constant, countX, countY, countZ)
+#### obj.computeshader(name, target, resource, constant, countX, countY, countZ[, sampler])
 
 执行计算着色器。
 
@@ -1224,9 +1428,13 @@ obj.pixelshader("psmain", "object", "tempbuffer", {time, 0.5}, "copy")
 obj.computeshader("csmain", {"object"}, {"tempbuffer"}, {time}, 32, 32, 1)
 ```
 
+- `name` 可用 `'注册名@脚本名'` 引用其他脚本的定义
+- `resource` 可用 `"random"` 乱数缓冲
+- `sampler` (可选): 采样器类型，取值同 `obj.pixelshader()`
+
 ### 轨道条操作
 
-#### obj.getpoint(target[, option])
+#### obj.getpoint(target[, option, option2])
 
 获取轨道条的值。
 
@@ -1260,11 +1468,33 @@ local time_value = obj.getpoint("timecontrol", "time")
 
 -- 获取帧率
 local framerate = obj.getpoint("framerate")
+
+-- 获取全区基准的开始/结束帧
+local frame_s = obj.getpoint("frame_s")
+local frame_e = obj.getpoint("frame_e")
+
+-- 获取个别对象时的编号与数量
+local index = obj.getpoint("multi_object", "index")
+local num = obj.getpoint("multi_object", "num")
 ```
 
 **参数：**
 - `target`: 获取目标
 - `option` (可选): 附加选项
+- `option2` (可选): `timecontrol` 等选项的时间指定
+
+**主要目标：**
+- `index`: 当前区间中的位置（小数）
+- `num`: 开始/结束/中间点总数
+- `time`: 当前时间（可用 option 指定区间）
+- `accelerate` / `decelerate`: 是否设置加速/减速
+- `param`: 轨道条设定值
+- `link`: 相关轨道的索引与总数
+- `timecontrol`: 反映时间控制的值（option: `"index"` / `"time"` / `"value"`）
+- `frame_s` / `frame_e`: 全体（场景）基准的对象开始/结束帧
+- `framerate`: 帧速率
+- `multi_object`: 个别对象时的信息（option: `"index"` / `"num"`）
+- `default`: 轨道条标准值（option 可指定移动模式）
 
 ### 锚点操作
 
@@ -1290,9 +1520,19 @@ local count = obj.setanchor("track", 0, "line", "color", 0xff0000)
 - `"loop"`: 循环连接锚点
 - `"star"`: 中心点连接
 - `"arm"`: 锚点到中心连接
-- `"color"`: 设置线条颜色
-- `"inout"`: IN/OUT两侧显示
+- `"mesh",横数,纵数`: 锚点以网格线连接
+- `"color",色`: 设置线条颜色（RGB）
+- `"rgba",色`: 设置线条颜色（含 α 值）
+- `"inout"`: IN/OUT两侧显示（锚点数量减半）
 - `"xyz"`: 3D坐标控制
+- `"offset",X,Y`: 设置锚点显示偏移
+- `"offset.xyz",X,Y,Z`: 以 3D 坐标设置锚点显示偏移
+- `"screen"`: 以屏幕坐标控制（默认对象坐标）
+- `"small"`: 以小锚点显示
+- `"snap"`: 移动锚点时吸附到 `"target"` 坐标
+- `"target"`: 设置吸附目标的锚点坐标
+
+**返回值：** 取得的锚点数量
 
 ### 数学工具
 
@@ -1411,13 +1651,13 @@ print("@verbose", "详细信息")
 获取通用数据区域指针。面向脚本模块/DLL。
 
 ```lua
-local ptr = obj.data("pos")
+local ptr, size = obj.data("pos")
 ```
 
 **参数：**
 - `name`: 通用数据区域的注册名（需先通过 `--data@` 定义）
 
-**返回值：** 通用数据区域指针(userdata)
+**返回值：** 通用数据区域指针(userdata), 数据大小
 
 #### obj.multiobject(num, func)
 
@@ -1451,6 +1691,18 @@ local total = func.sum(1, 2, 3)
 - `name`: 模块名（脚本模块文件名本体）
 
 **返回值：** 脚本模块的函数表
+
+### 其他函数
+
+#### require(modname)
+
+`lua` 标准 `require()` 的 Hook 版本，参数可使用 UTF-8 字符串。
+
+```lua
+local mod = require("模块名")
+```
+
+**说明：** Lua 内部按 SJIS 处理，`package.xxx` 相关路径会以 SJIS 保存
 
 
 ## 使用示例
@@ -1741,6 +1993,126 @@ end
 
 ### 程序更新历史
 
+- **2026/12/6**
+  - `obj.setanchor()` 选项添加 `"snap"`, `"target"` 指定
+  - `--colorlist` 添加选项参数
+
+- **2026/11/28**
+  - `--colorlist` 选项指定 `fixed` 时改为按最大数固定
+
+- **2026/11/22**
+  - `obj.effect()` 支持以数值型指定色列表项目
+
+- **2026/11/21**
+  - 添加 `--colorlist` 定义
+
+- **2026/11/15**
+  - `--text`, `--string` 默认文字中的制表符由 `\t` 改为普通制表符
+  - `--text`, `--string` 默认文字添加双引号包围的定义方式
+
+- **2026/11/14**
+  - `--text`, `--string` 默认文字允许两侧空白与制表符(`\t`)
+
+- **2026/11/7**
+  - `--hide` 隐藏条件添加条件项目
+
+- **2026/10/31**
+  - 修复场景切换脚本中 `obj.getvalue()` 偶尔异常
+  - `--hide` 隐藏条件的对象项目追加
+
+- **2026/10/17**
+  - 修复轨道条移动脚本 `--param` 列表选择项名称含 `=` 时无法反映
+  - 若干 `"--xxxx@yyyy"` 形式定义中忽略 `xxxx` 与 `@` 之间的空白
+  - `obj.getinfo()` 添加 `"reference_frame"`, `"rendering_id"`
+
+- **2026/10/10**
+  - 修复 `--select` 项目名含 `=` 时无法正确反映
+  - `obj.getinfo()` 添加 `"origin_scene_id"`
+
+- **2026/10/4**
+  - `obj.getpoint()` 添加 `"multi_object"` 指定
+
+- **2026/9/27**
+  - 修复轨道条移动脚本 `--hidemenu` 定义未反映
+  - 添加 `obj.scene_id`
+
+- **2026/9/19**
+  - `obj.getoption()` 添加 `"enable_group"`, `"enable_camera"`, `"clipping_object"`, `"clipping_upper_object"`
+  - `obj.getoption("group_info")` 添加 `index` 参数
+  - 添加 `--hidemenu` 定义
+
+- **2026/9/12**
+  - 修复 `obj.rand()`, `obj.rand1()` 的 seed 值参数精度
+  - `obj.getoption("camera_mode")` 添加编辑用视角时的返回值
+  - `obj.setoption("blend")` 添加 `"force"` 选项
+  - 添加 `obj.getoption("group_info")`
+
+- **2026/9/5**
+  - `--hide` 隐藏条件的对象项目追加
+
+- **2026/8/29**
+  - `--hide` 隐藏条件的对象项目追加
+
+- **2026/8/22**
+  - 更改通用数据区域保存数据的初始化条件
+  - `--hide` 隐藏对象可指定的设定项与特殊条件追加
+
+- **2026/8/16**
+  - 添加 `obj.originframe`
+  - 添加 `--hide` 定义
+
+- **2026/8/8**
+  - 修复轨道条移动脚本 `--require` 定义未反映
+
+- **2026/8/2**
+  - `require()` 参数可使用 UTF-8 字符串
+  - 添加 `obj.frame_s`, `obj.frame_e`, `obj.effect_layer`
+  - `obj.setanchor()` 选项添加 `"offset"`, `"offset.xyz"` 指定
+  - `obj.data()` 返回值添加大小
+
+- **2026/7/25**
+  - 修复 `--dialog` 项目名重复检查未按定义位置调整
+  - 轨道条移动脚本 `--param` 可创建复选框和列表选择
+  - `obj.load("figure")` 添加宽高比参数
+
+- **2026/7/18**
+  - 修复 `print()` 输出循环引用表时崩溃
+  - 修复 `--dialog` 颜色指定初始值为 nil 时无法正确反映（兼容）
+  - `--dialog` 项目名与已定义项目名重复时自动调整项目名（兼容）
+
+- **2026/7/12**
+  - 修复 `obj.getoption("camera_param")`, `obj.getoption("camera_focus")` 在非相机控制对象时返回默认值
+  - `obj.setoption("camera_param")`, `obj.setoption("camera_focus")` 在非相机控制对象时不报错
+  - 修复 `obj.getoption("camera_mode")` 返回值改为数值型
+
+- **2026/7/5**
+  - 更改 `obj.getinfo("bpm_list")` 返回值
+  - `obj.getinfo()` 添加 `"frame_max"`, `"layer_max"`
+  - `obj.getoption()` 添加 `"drawtarget"`, `"draw_state"`
+  - `obj.getpoint()` 添加 `"frame_s"`, `"frame_e"` 指定
+
+- **2026/7/4**
+  - 修复 `obj.getvalue()` 指定效果无效时仍作为对象
+  - 添加 `obj.getinfo("bpm_list")`
+  - `obj.getoption()` 添加 `"blend"`, `"culling"`, `"billboard"`
+  - 添加 `obj.getfont()`
+
+- **2026/6/28**
+  - 添加 `obj.setoption("camera_focus")`, `obj.getoption("camera_focus")`
+
+- **2026/6/14**
+  - `--checksection` 定义添加分区设定初始值参数
+  - `global` 表变量以二进制安全字符串保存
+  - 添加 `obj.getvalue(layer,effect,item,...)`
+
+- **2026/6/7**
+  - 更改 `obj.getvalue()` 分区复选框返回值
+  - 添加脚本共用 `global` 表
+
+- **2026/5/30**
+  - 修复 `obj.load("layer")` 对象为个别对象时的处理并追加说明
+  - `obj.setanchor()` 选项添加 `"screen"` 指定
+
 - **2026/5/10**
   - 修正设定项目名部分显示的指定
   - `obj.multiobject()` 回调返回值可更改单独对象基准时间
@@ -1928,6 +2300,13 @@ end
   - `copybuffer()` 添加复制目标种别
 
 ### 文档更新历史
+
+- **2026/12/20** v4.1 - 同步至官方 v2.1.22
+  - 添加 `--colorlist@`, `--hide@`, `--hidemenu` 设定项目，补充 `--color@`, `--checksection@`, `--group@`, `--separator@`, `--text@`, `--string@` 参数说明
+  - 内置变量表添加 `obj.frame_s/frame_e/effect_layer/originframe/scene_id` 与 `global` 表
+  - 添加 `obj.getfont()`, `obj.rand1()`, `require()`, `obj.getvalue()` 重载等函数说明
+  - 补充 `obj.load()`, `obj.setoption()`, `obj.getoption()`, `obj.getinfo()`, `obj.getpoint()`, `obj.setanchor()`, `obj.clearbuffer()`, 着色器函数的新增参数与选项
+  - 完整更新程序更新历史至 2026/12/6
 
 - **2026/5/14** v4.0 - 同步至官方 v2.00 beta45
   - 添加 `--trackgroup@`, `--folder@`, `--data@`, `--checksection@`, `--separator@`, `--require@`, `--string@` 设定项目
