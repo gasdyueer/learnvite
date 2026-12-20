@@ -12,3 +12,6 @@ npm-debug.log*
 # IDEs (optional - if you use VS Code, etc.)
 .vscode/ # 如果你不希望分享你的 VS Code 配置
 .idea/   # WebStorm/IntelliJ IDEA
+
+# Local agent instructions
+AGENTS.md
