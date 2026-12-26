@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, basename } from "node:path";
+import { execFileSync } from "node:child_process";
 
-const DOCS_DIR = join(import.meta.dirname, "..", "docs");
-const README_PATH = join(import.meta.dirname, "..", "README.md");
+const REPO_ROOT = join(import.meta.dirname, "..");
+const DOCS_DIR = join(REPO_ROOT, "docs");
+const README_PATH = join(REPO_ROOT, "README.md");
 
 const MARKER_START = "<!-- AUTO_CONTENT_START -->";
 const MARKER_END = "<!-- AUTO_CONTENT_END -->";
@@ -12,6 +14,8 @@ const ORDER = [
   "how-to-improve-self-control",
   "script-guide",
   "aviutl2-guide",
+  "aviutl2-guide-readable",
+  "aviutl2-chinese-ui-menu",
   "engineering-cybernetics",
   "short_video_hooks",
 ];
@@ -41,6 +45,20 @@ function parseFrontmatter(text) {
   return { data, body: normalized.slice(end + 5) };
 }
 
+/** 判断文件是否被 .gitignore 忽略（git check-ignore 退出码 0 表示忽略） */
+function isGitIgnored(filePath) {
+  try {
+    execFileSync("git", ["check-ignore", "--quiet", "--", filePath], {
+      cwd: REPO_ROOT,
+      stdio: "ignore",
+    });
+    return true;
+  } catch (error) {
+    // 退出码 1 = 未被忽略；其他错误（例如环境没有 git）按未忽略处理
+    return false;
+  }
+}
+
 /** 从 body 提取第一个 # heading 作为后备标题 */
 function extractHeading(body) {
   const m = body.match(/^# (.+)$/m);
@@ -54,7 +72,8 @@ function collectEntries() {
       f.endsWith(".md") &&
       f !== "index.md" &&
       f !== "markdown-examples.md" &&
-      f !== "api-examples.md",
+      f !== "api-examples.md" &&
+      !isGitIgnored(join(DOCS_DIR, f)),
   );
 
   // 按 ORDER 排序，未列出的按文件名排在最后

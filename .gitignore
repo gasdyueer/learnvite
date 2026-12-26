@@ -15,3 +15,10 @@ npm-debug.log*
 
 # Local agent instructions
 AGENTS.md
+
+# 本地临时宣传文案，不纳入版本库
+docs/promo.md
+
+# 调研底稿（不外发）
+research-aviutl2-dir.md
+research-aviutl2-ai-chats.md

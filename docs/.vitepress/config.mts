@@ -40,7 +40,9 @@ export default defineConfig({
         text: 'AviUtl2 指南',
         items: [
           { text: 'AviUtl2 扩展编辑器完整指南', link: '/aviutl2-guide' },
+          { text: 'AviUtl2 入门科普', link: '/aviutl2-guide-readable' },
           { text: 'AviUtl ExEdit2的Lua脚本指南 - 完整版', link: '/script-guide' },
+          { text: 'AviUtl2 全中文界面与滤镜菜单整理', link: '/aviutl2-chinese-ui-menu' },
         ]
       },
 
